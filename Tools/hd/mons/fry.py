@@ -1,0 +1,9 @@
+"""深潜幼体 mon_fry：大头大眼、皮包骨，皮肤半透，能看见血管和内脏的影子"""
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from fish import *
+def paint(s, g, Z):
+    V, N = g.V, g.normals(); W = warp(V, 10, .03, 5); clear = (1 - np.maximum.reduce([Z['mouth'], Z['lip'] * .7, Z['gill'], Z['eye'] * .5, Z['fin']])); v1 = sm(.93, .985, 1 - np.abs(fbm(W, 9, 2, 71))); v2 = sm(.95, .99, 1 - np.abs(fbm(W, 21, 2, 72))); red = fbm(V, 6, 2, 73) > 0
+    x, y, z = V.T; gut = np.exp(-(x / .06) ** 2 - ((z - 1.17) / .08) ** 2) * (y < 0); loop = sm(.2, .8, np.sin(warp(V, 12, .03, 9)[:, 0] * 130) * np.sin(z * 150 + 6 * fbm(V, 14, 2, 3))); heart = np.exp(-((x - .025) / .035) ** 2 - ((z - 1.37) / .04) ** 2) * (y < 0)   # 透出来的肠和心
+    C = g.C; C = mix(C, (.21, .035, .045), clear * v1 * .65 * red); C = mix(C, (.07, .10, .17), clear * v1 * .75 * ~red); C = mix(C, (.24, .075, .085), clear * v2 * .5); C = mix(C, (.16, .07, .09), clear * gut * (.35 + .5 * loop)); C = mix(C, (.42, .06, .05), clear * heart * .75); rim = 1 - np.abs(N @ unit((0, -1, .1))); C = mix(C, (.27, .29, .31), clear * rim ** 3 * .3); g.C = np.clip(C, .015, .65); g.push(clear * (v1 * .0009 + v2 * .0004)); g.M[:, 0] = np.clip(g.M[:, 0] - .05, .12, .4)
+    g.E = (V3((.55, .10, .09))[None] * (heart * clear * .35)[:, None]).astype(F)
+def make(): return Fish(seed=52, chest=.88, waist=.80, belly=.72, arm=.74, leg=.74, muscle=.62, head=1.22, hoff=(0, .008, -.012), eye=1.30, lip=.55, lid=.55, frill=.72, crest=.55, dorsal=.62, elbow=.5, calf=.45, rib=1.3, claw=.8, teeth=16, jaw=1.55, gape=1.05, scale=.8, amp=.30, target=21000, paint=paint, pal=dict(back=(.105, .150, .170), dark=(.030, .050, .065), olive=(.125, .140, .135), belly=(.245, .265, .275), blush=(.25, .150, .165), fin=(.155, .080, .095), lip=(.105, .060, .070), eye=(.45, 1., .85), glow=3.0))
+if __name__ == '__main__': run('mon_fry', make, 'deep')

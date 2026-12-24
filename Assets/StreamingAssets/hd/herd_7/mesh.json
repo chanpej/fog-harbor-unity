@@ -1,0 +1,1 @@
+{"skel": "", "bind": "", "bones": [], "parts": [{"name": "goblets", "mat": 0, "lods": [{"n": 2929, "t": 12600, "at": 0, "skin": false, "col": false}, {"n": 733, "t": 2037, "at": 190992, "skin": false, "col": false}]}], "mats": [{"name": "goblets", "c": "goblets_c.dds", "n": "goblets_n.dds", "m": "goblets_m.dds", "rough": 1, "metal": 1, "two": false}]}

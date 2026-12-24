@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.dds binary
+*.bin binary
+*.bytes binary
+*.png binary
+*.jpg binary
+*.otf binary
+*.ttf binary

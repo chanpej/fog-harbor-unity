@@ -1,0 +1,1 @@
+{"skel": "", "bind": "", "bones": [], "parts": [{"name": "mirror", "mat": 0, "lods": [{"n": 4531, "t": 13797, "at": 0, "skin": false, "col": false}, {"n": 1066, "t": 2040, "at": 272676, "skin": false, "col": false}]}], "mats": [{"name": "mirror", "c": "mirror_c.dds", "n": "mirror_n.dds", "m": "mirror_m.dds", "rough": 1, "metal": 1, "two": false}]}

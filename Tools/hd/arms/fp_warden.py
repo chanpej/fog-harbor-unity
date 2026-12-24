@@ -1,0 +1,24 @@
+"""守夜人：黑皮手套（缝线、掌垫、护腕扣带）+ 深色皮大衣袖口（翻边、铜扣）。用法：blender -b … -P fp_warden.py -- <hd 目录>"""
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from pack import *
+HERO = 'warden'; LV = 4; CFG[HERO]['l'].update(M=dict(phi=62, tilt=-14, wrist=(-.024, .085, 0)), split=1, fl={2: (30, 40, 24), 3: (42, 48, 28), 4: (50, 52, 30), 5: (54, 50, 28)}, ab={2: 9, 3: 1, 4: -9, 5: -18}, free=(.45, (-.0165, -.004, -.013)))
+GLOVE = ((.050, .042, .037), (.20, .135, .085)); COAT = ((.060, .053, .050), (.20, .15, .11)); CUFF = ((.105, .052, .026), (.27, .16, .085))
+def hands(out, size=2048, samples=20):
+    lo, hi = {}, {}; g = leather('glove', *GLOVE); br = brass()
+    for s in 'rl':
+        L, H_, top, h, n = pieces(HERO, s, -.085, glove_shape, .0014, g, LV, 10300); parts, M = buckle(top, h, s); put(lo, L); put(hi, H_)
+        for b in parts: b.data.transform(M); hb = subdiv(copy(b), 1); hb.data.materials.append(br); hi[s].append(hb); lb = decimate(b, tris(b) * .45); smart(lb); set_weights(lb, np.ones((len(lb.data.vertices), 1)), [n[0]]); lo[s].append(lb)
+    return finish_hands(HERO, lo, hi, out, size, samples)
+def sleeves(out, size=2048, samples=20):
+    P, R, nu, nv = simulate(HERO, lambda s: .051 + .018 * max(0, min(1, s / .24)), lambda s: .037 + .012 * max(0, min(1, s / .2)), s0=.062, slack=1.2, bend=25, tens=80, grav=.15, seed=3); hi = cloth_high(P, R, nu, nv, 'coat'); a0 = cam_angle(); print('正对镜头的角度', math.degrees(a0)); seam(hi, a0 + 1.5); hi.data.materials.append(hide('coat', COAT[0], COAT[1], (.12, .09, .07), lines=[('sd', .0045, 's'), ('sd', -.0045, 's')])); th = np.arctan2(getattr_(hi, 'sth'), getattr_(hi, 'cth')); d = getattr_(hi, 'sd'); setv(hi, verts(hi) + normals(hi) * (.0007 * np.exp(-(d / .004) ** 4) - .0014 * np.exp(-(d / .0008) ** 2))[:, None])
+    rows = np.unique(np.r_[np.arange(0, 84, 4), np.arange(84, nv, 7), nv - 1]); lo, cu, cv = cloth_low(P, R, nu, nv, 3, rows, 'sleeve'); sv = R.reshape(nv, nu, 3)[rows, 0, 2]; s0 = sv[0]; tube_uv(lo, cu, cv, (0, 1), np.interp(sv, [s0, .22, sv[-1]], [.004, .50, .69]))
+    an = a0 + .02; prof = [(s + .040, r) for s, r in [(.060, .0470), (.032, .0472), (.006, .0480), (-.003, .0492), (-.0055, .0515), (-.003, .0540), (.012, .0556), (.032, .0580), (.052, .0608), (.068, .0632), (.0710, .0632), (.0716, .0616), (.0700, .0598), (.060, .0570), (.0585, .0455)]]
+    def wob(th, j, s, r):
+        d = (th - an + np.pi) % (2 * np.pi) - np.pi; k = np.clip((j - 5) / 5, 0, 1); v = np.maximum(0, 1 - np.abs(d) / .30); q = np.stack([np.cos(th) * 1.3, np.sin(th) * 1.3, np.full_like(th, s * 14)], 1); return -v * .036 * k, .0022 * np.sin(2 * th + .6) * (1 if j > 2 else .5) + .0030 * fbm(q, 2) * k + v * k * .0012 + .0010 * pnoise(q * 2.6 + 5) * k
+    cu_h, l = lathe(prof, 120, 'cuff', wob); cu_l, _ = lathe(prof, 36, 'cufflow', wob); tube_uv(cu_l, 36, len(prof), (0, 1), .70 + (l / l[-1]) * .215); cu_h = subdiv(cu_h, 3); seam(cu_h, an); q = getattr_(cu_h, 'rest'); setv(cu_h, verts(cu_h) + normals(cu_h) * (.0006 * fbm(q * [60, 60, 1], 3) - .0009 * np.clip(ridge(q * [34, 90, 1] + pnoise(q * 40)[:, None] * .6, 2) - .45, 0, 1))[:, None]); cu_h.data.materials.append(hide('cuffm', CUFF[0], CUFF[1], (.34, .24, .13), k=7., rough=.52, lines=[('pl', l[9] - .0045, 'al'), ('pl', l[9] - .0085, 'al'), ('pl', l[5] + .004, 'al')]))
+    his = [hi, cu_h]; lows = [lo, cu_l]; t = bvh(cu_h); br = brass(scale=1.); prf = [(0, .0042), (.0022, .0044), (.0034, .0036), (.0046, .0040), (.0060, .0036), (.0070, .0044), (.0080, .0044), (.0086, .0034), (.0084, .0016), (.0070, -.0005)]
+    for i, (s_, da) in enumerate(((.056, .60), (.076, .64), (.095, .68))): b = subdiv(knob(prf, 40, 'btn'), 2); q = verts(b); r = np.hypot(q[:, 0], q[:, 1]); q[:, 2] += .0004 * (np.abs(r - .0053) < .0009) * np.sign(np.sin(np.arctan2(q[:, 1], q[:, 0]) * 14)) + (r < .0030) * .0005 * np.maximum(np.abs(q[:, 0]) < .0005, np.abs(q[:, 1] + .0004) < .0005); setv(b, q); b.data.materials.append(br); stick(b, t, s_, an + da); his.append(b); c = knob([(0, .0044), (.0070, .0044), (.0086, .0032), (.0078, -.0005)], 14, 'btnl'); disc_uv(c, (.01 + i * .075, .925, .07), .0086); stick(c, t, s_, an + da); lows.append(c)
+    a, b_ = plug(.082, .0478, .012, (.27, .925, .07), dark()); lows.append(a); his.append(b_)
+    low = join(lows, 'sleeve'); m = finish_sleeve(low, his, out, size, samples); sleeve_weights(low); return low, m
+if __name__ == '__main__':
+    out = os.path.join(sys.argv[sys.argv.index('--') + 1], 'fp_warden'); reset(3); q = 'fast' in sys.argv; LV = 3 if q else 4; sz, sp = (1024, 6) if q else (2048, 8)
+    lh, mh = hands(out, sz, sp); [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o not in (lh, *ALT)]; ls, ms = sleeves(out, sz, sp); [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o not in (lh, ls, *ALT)]; ll = mirror_arm(ls); s = join([ls, ll], 'sleeves'); ms['two'] = False; ship(out, os.path.basename(out), lh, mh, s, ms)

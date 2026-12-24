@@ -1,0 +1,81 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Fog {
+  /// <summary>搭界面用的小工具</summary>
+  public static class Ui {
+    static Dictionary<string, Sprite> icons; static Texture2D atlas; const int Cell = 128, Per = 16;
+    static Sprite Icon(string e) { if (icons == null) { icons = new(); atlas = Res.Tex("UI/icons"); var l = Resources.Load<TextAsset>("icons").text.Split('\n'); for (var i = 0; i < l.Length; i++) { var k = l[i].Trim().TrimEnd('\ufe0f'); if (k != "") icons[k] = Sprite.Create(atlas, new(i % Per * Cell, atlas.height - (i / Per + 1) * Cell, Cell, Cell), new(.5f, .5f)); } } return icons.TryGetValue((e ?? "").TrimEnd('\ufe0f'), out var s) ? s : null; }
+    /// <summary>图标：灰度的錾刻纹样，从图集里取，颜色由样式表或 Dye 染上去。键沿用原来的表情字符</summary>
+    public static VisualElement Ico(string e, float size) { var v = new VisualElement { pickingMode = PickingMode.Ignore }; v.AddToClassList("ico"); v.style.width = v.style.height = size; SetIco(v, e); return v; } public static void SetIco(VisualElement v, string e) { if ((string)v.userData == e && e != null) return; v.userData = e; var s = Icon(e); v.style.backgroundImage = s ? new StyleBackground(s) : StyleKeyword.None; }
+    /// <summary>有专用图标就用专用的，没有才用原来那个字符</summary>
+    public static string Key(string own, string old) => Icon(own) ? own : old; public static string Hero(string id) => "hero_" + id; public static string ItemKey(string id) => Key(id, Items.All[id].icon);
+    public static VisualElement Dye(this VisualElement v, Color c) { v.style.unityBackgroundImageTintColor = c; return v; } public static VisualElement Dye(this VisualElement v, int c, float white = 0) => v.Dye(Color.Lerp(Res.Srgb(c), Color.white, white));
+    /// <summary>规则里的颜色是给暗底配的；放到纸面上要压暗，保证读得清</summary>
+    public static Color InkOf(int c) { Color.RGBToHSV(Res.Srgb(c), out var h, out var s, out var v); return Color.HSVToRGB(h, Mathf.Min(1, s * 1.15f), Mathf.Min(v, .4f)); }
+    /// <summary>给面板加上黄铜边框和投影</summary>
+    public static T Framed<T>(this T e) where T : VisualElement { var f = El("frame"); f.pickingMode = PickingMode.Ignore; e.Insert(0, f); return e; } static VisualElement Deco(string c) { var f = El(c); f.pickingMode = PickingMode.Ignore; return f; } public static VisualElement Rule() => Deco("rule"); public static VisualElement Lined() => Deco("lineup"); public static VisualElement Lit(Color c) => Deco("lit").Dye(c); public static VisualElement Band(Color c) => Deco("band").St(s => s.backgroundColor = c);
+    /// <summary>升起：先挂 pre，过一帧摘掉，由样式表里的过渡完成</summary>
+    public static T Rise<T>(this T e, int wait = 0, string cls = "rise") where T : VisualElement { if (cls != "") e.Cls(cls); e.AddToClassList("pre"); e.schedule.Execute(() => e.RemoveFromClassList("pre")).ExecuteLater(30 + wait); return e; }
+    /// <summary>数字滚动到新值</summary>
+    public static void Roll(Label l, int from, int to, Func<int, string> f) { l.text = f(from); if (from == to) return; var t = 0f; l.AddToClassList("up"); l.schedule.Execute(s => { t = Mathf.Min(1, t + s.deltaTime / 350f); l.text = f(Mathf.RoundToInt(Mathf.Lerp(from, to, 1 - (1 - t) * (1 - t)))); if (t >= 1) l.RemoveFromClassList("up"); }).Every(16).Until(() => t >= 1); }
+    public static T Cls<T>(this T e, string c) where T : VisualElement { foreach (var x in c.Split(' ')) if (x != "") e.AddToClassList(x); return e; } public static T Kids<T>(this T e, params VisualElement[] k) where T : VisualElement { foreach (var x in k) if (x != null) e.Add(x); return e; } public static T Kids<T>(this T e, IEnumerable<VisualElement> k) where T : VisualElement { foreach (var x in k) if (x != null) e.Add(x); return e; } public static T St<T>(this T e, Action<IStyle> f) where T : VisualElement { f(e.style); return e; }
+    public static VisualElement El(string c = "", params VisualElement[] k) => new VisualElement().Cls(c).Kids(k); public static VisualElement Row(params VisualElement[] k) => El("row", k); public static Label T(string s, string c = "") => new Label(s) { pickingMode = PickingMode.Ignore }.Cls(c); /// <summary>玩家起的名字：不解析标记</summary>
+    public static Label Raw(string s, string c = "") => new Label(s) { enableRichText = false, pickingMode = PickingMode.Ignore }.Cls(c);
+    public static Label Ink(this Label l, int c) { l.style.color = Res.Srgb(c); return l; } public static string Hex(int c) => $"#{c:x6}"; public static string Pound(float n) => $"£{Mathf.RoundToInt(n):N0}"; public static string Clock(float s) { var n = Mathf.Max(0, (int)s); return $"{n / 60}:{n % 60:00}"; } public static T Show<T>(this T e, bool v) where T : VisualElement { var d = v ? DisplayStyle.Flex : DisplayStyle.None; if (e.style.display != d) e.style.display = d; return e; } public static bool Shown(this VisualElement e) => e.style.display != DisplayStyle.None; public static void Text(this Label l, string s) { if (l.text != s) l.text = s; } public static VisualElement Border(this VisualElement e, Color c) { e.style.borderLeftColor = e.style.borderRightColor = e.style.borderTopColor = e.style.borderBottomColor = c; return e; }
+    public static Button Btn(string s, Action a, string c = "", string tip = null, bool on = true, string ask = null) { var b = new Button { text = s, focusable = false }; b.RemoveFromClassList("unity-button"); b.Cls("btn " + c); b.SetEnabled(on); b.clicked += () => { Sfx.Click(); if (ask != null && !Asked(b, ask)) return; a?.Invoke(); }; if (tip != null) Tip.On(b, () => El("", T(tip))); return b; }
+    public static Label Cap(string s) => T(s, "cap"); public static VisualElement Bar(float k, Color? c = null, string cls = "") { var f = El("bar"); f.style.width = Length.Percent(Mathf.Clamp01(k) * 100); if (c is { } q) f.style.backgroundColor = q; return El("track " + cls, f); } public static VisualElement Pips(int n, int max) => El("row", Enumerable.Range(0, max).Select(i => El("pip" + (i < n ? " on" : ""))).ToArray());
+    static readonly Dictionary<string, float> scroll = new();
+    /// <summary>滚动区；同名的重建后保持原来的位置</summary>
+    public static ScrollView Scroll(string key, params VisualElement[] k) { var s = new ScrollView(ScrollViewMode.Vertical) { mouseWheelScrollSize = 900, horizontalScrollerVisibility = ScrollerVisibility.Hidden }; s.style.flexGrow = 1; s.style.flexShrink = 1; s.style.minHeight = 0; s.contentContainer.style.paddingRight = 6; s.Kids(k); if (key != null) { scroll.TryGetValue(key, out var at); s.RegisterCallback<GeometryChangedEvent>(_ => { if (at > 0) { s.verticalScroller.value = at; at = 0; } }); s.verticalScroller.valueChanged += v => { if (at <= 0) scroll[key] = v; }; } return s; }
+    // 防误触：危险的按钮要再点一次才生效
+    static VisualElement asked; static Action restore; static IVisualElementScheduledItem timer;
+    public static bool Asked(VisualElement e, string msg) { var again = asked == e; Unask(); if (again) return true; asked = e; e.AddToClassList("ask"); if (e is Button b && !e.ClassListContains("cell")) { var old = b.text; b.text = msg; restore = () => b.text = old; } else { var o = T(msg, "asking"); e.Add(o); restore = () => o.RemoveFromHierarchy(); } timer = e.schedule.Execute(() => { if (asked == e) Unask(); }); timer.ExecuteLater(2500); return false; }
+    static void Unask() { if (asked == null) return; asked.RemoveFromClassList("ask"); restore?.Invoke(); asked = null; restore = null; timer?.Pause(); }
+    /// <summary>按住按钮，进度走满才执行；中途松手、移开就取消</summary>
+    public static VisualElement HoldBtn(string title, string sub, Action run) { var f = Deco("fillup"); var b = El("btn danger", f, T(title, "b"), T(sub, "xs")); var t = -1f; void Stop() { t = -1; f.style.width = 0; } b.RegisterCallback<PointerDownEvent>(e => { if (e.button == 0) t = 0; }); b.RegisterCallback<PointerUpEvent>(_ => Stop()); b.RegisterCallback<PointerLeaveEvent>(_ => Stop()); b.schedule.Execute(s => { if (t < 0) return; t += s.deltaTime / 1000f; f.style.width = Length.Percent(Mathf.Clamp01(t / 1.1f) * 95); if (t >= 1.1f) { Stop(); run(); } }).Every(16); return b; }
+  }
+
+  /// <summary>圆形进度：冷却扇形、经验环</summary>
+  public class Radial : VisualElement { float k; readonly Color c; protected float K => k; protected Color C => c; readonly float hole; readonly bool rest; public Radial(Color c, float hole = 0, bool rest = false) { this.c = c; this.hole = hole; this.rest = rest; pickingMode = PickingMode.Ignore; this.Cls("fill"); generateVisualContent += Draw; } public float Value { set { if (Mathf.Abs(value - k) > .008f || value != k && (value <= 0 || value >= 1)) { k = value; MarkDirtyRepaint(); } } }
+    protected virtual void Draw(MeshGenerationContext m) { if (k <= .002f) return; var p = m.painter2D; var s = contentRect.size; var o = s / 2; var r = Mathf.Min(s.x, s.y) / 2; float a = -90, b = -90 + 360 * Mathf.Min(k, .9999f); if (hole > 0) { p.strokeColor = c; p.lineWidth = r * (1 - hole); p.BeginPath(); p.Arc(o, r * (1 + hole) / 2, a, b); p.Stroke(); } else { p.fillColor = c; p.BeginPath(); p.MoveTo(o); p.Arc(o, r, a, b); p.ClosePath(); p.Fill(); } } }
+
+  /// <summary>切角方框里的冷却扇形：沿着表框内沿走，不会画到框外</summary>
+  public class Wedge : Radial { public Wedge(Color c) : base(c) { } protected override void Draw(MeshGenerationContext m) { if (K <= .002f) return; var p = m.painter2D; var o = contentRect.size / 2; var r = Mathf.Min(o.x, o.y); p.fillColor = C; p.BeginPath(); p.MoveTo(o); var n = Mathf.CeilToInt(K * 72); for (var i = 0; i <= n; i++) { var a = Mathf.Min(K, i / 72f) * 2 * Mathf.PI; float x = Mathf.Abs(Mathf.Sin(a)), y = Mathf.Abs(Mathf.Cos(a)), d = r / Mathf.Max(Mathf.Max(x, y), (x + y) / 1.64f); p.LineTo(o + new Vector2(Mathf.Sin(a), -Mathf.Cos(a)) * d); } p.ClosePath(); p.Fill(); } }
+
+  /// <summary>悬浮说明</summary>
+  public static class Tip {
+    public static VisualElement layer; static VisualElement box, at; public static void Hide() { at = null; box?.RemoveFromHierarchy(); box = null; }
+    public static void On(VisualElement e, Func<VisualElement> make) { e.RegisterCallback<PointerEnterEvent>(_ => { Hide(); at = e; box = make().Cls("tip"); box.pickingMode = PickingMode.Ignore; box.style.opacity = 0; layer.Add(box); box.RegisterCallback<GeometryChangedEvent>(_ => { if (box == null || at == null) return; var r = at.worldBound; var L = layer.worldBound; float w = box.layout.width, h = box.layout.height, x = r.xMax + 10 + w < L.width ? r.xMax + 10 : r.xMin - 10 - w; box.style.left = Mathf.Max(8, x); box.style.top = Mathf.Max(8, Mathf.Min(L.height - h - 8, r.yMin - 6)); box.style.opacity = 1; }); }); e.RegisterCallback<PointerLeaveEvent>(_ => { if (at == e) Hide(); }); e.RegisterCallback<PointerDownEvent>(_ => Hide(), TrickleDown.TrickleDown); e.RegisterCallback<DetachFromPanelEvent>(_ => { if (at == e) Hide(); }); }
+  }
+
+  /// <summary>统一的物品格子。装备是切角钢牌，写着部位和效果；补给是圆角药签；财物是带绳孔的价签，只写价钱</summary>
+  public static class Goods {
+    /// <summary>悬浮说明要用到的背景：身上穿的、存档</summary>
+    public static Gear worn; public static Profile owner;
+    static (string, string) Vs(string k) => k switch { "new" => ("＋", "可装备"), "up" => ("▲", "更好"), "same" => ("＝", "同级"), _ => ("▼", "更差") };
+    public static VisualElement Cell(string id, int n = 1, string line = null, int dur = -1, bool vs = false, string hint = null, string cls = "", Action click = null, Action right = null, string rightAsk = null, bool on = true) {
+      var d = Items.All[id]; var g = Items.GroupOf(id); var v = vs && worn != null ? Items.Versus(id, worn) : null; var need = g == "loot" && owner != null && Office.WantedBy(owner, id).Count > 0; var c = Res.Srgb(Items.RarityColor[d.rarity]); var kept = cls.Contains("kept");
+      var e = Ui.El($"cell g-{g} {(v is { } q ? "v-" + q.k : "")} {(click != null && on ? "live" : "")} {(on ? "" : "off")} {cls}", Ui.El("tint").Dye(c), Ui.El("edge").Dye(kept ? Res.Srgb(0x8fdcaa) : Color.Lerp(c, Color.white, .12f)), g == "loot" ? Ui.El("hole") : null, Ui.T(need ? "升级要用" : Items.Slot[d.kind], "kind"), n > 1 ? Ui.T($"×{n}", "num shadow") : null, Ui.Ico(Ui.ItemKey(id), g == "loot" ? 34 : 38).Dye(Color.Lerp(c, Res.Srgb(0xffefcf), .62f)), Ui.T(d.name, "name").St(s => s.color = Color.Lerp(c, Color.white, .45f)), Ui.T(line ?? (g == "loot" ? Ui.Pound(d.value) : dur >= 0 && dur < d.power ? $"耐久 {dur} / {d.power}" : Items.Brief(id)), "line"), v is { } w ? Ui.T(Vs(w.k).Item1 + Vs(w.k).Item2, "vs") : null);
+      if (kept) e.Add(Ui.Ico("🔐", 18).Cls("lock").Dye(0x8fdcaa)); foreach (var k in e.Children()) k.pickingMode = PickingMode.Ignore; Tip.On(e, () => About(id, hint, dur));
+      e.RegisterCallback<PointerDownEvent>(ev => { if (!on) return; if (ev.button == 0 && click != null) { Sfx.Click(); click(); } else if (ev.button == 1 && right != null && (rightAsk == null || Ui.Asked(e, rightAsk))) right(); }); return e;
+    }
+    public static VisualElement None(string label = "空", string icon = null) => Ui.El("cell none", icon != null ? Ui.Ico(icon, 34) : null, Ui.T(label, "dim xs"));
+    public static VisualElement Worn(Gear w, Action<string> off = null, int dur = -1) { VisualElement S(string name, string icon, string id, string slot, int q = -1) => id == null ? None(name, icon) : Cell(id, dur: q, hint: off != null ? "点击卸下" : null, click: off != null ? () => off(slot) : null); return Ui.El("row", S("护符", "🎲", w.c[0], "c0"), S("护符", "🎲", w.c[1], "c1"), S("护甲", "armor2", w.armor, "armor", dur), S("背包", "🧳", w.pack, "pack"), S("遗物 [T]", "👁️", w.r, "r")); }
+    static readonly Dictionary<string, int> rank = new() { ["relic"] = 0, ["charm"] = 1, ["armor"] = 2, ["pack"] = 3, ["med"] = 4, ["tonic"] = 5, ["loot"] = 6 };
+    /// <summary>按 装备 / 补给 / 财物 分成三块；顺序和位置固定，东西再多也不会混在一起</summary>
+    public static VisualElement[] Zones(IEnumerable<(string id, int n, VisualElement e)> list, string[] tips, bool always = false, string[] empty = null, VisualElement lootRight = null) => Items.Groups.Select((g, i) => { var l = list.Where(x => Items.GroupOf(x.id) == g).OrderBy(x => rank[Items.All[x.id].kind]).ThenByDescending(x => Items.All[x.id].value).ToList(); if (l.Count == 0 && !always) return null; return Ui.El($"zone z-{g}", Ui.El("zhead", Ui.El("zbadge", Ui.Ico(Items.GroupIcon[g], 20)), Ui.T(Items.GroupName[g], "ztitle"), Ui.T(l.Sum(x => x.n).ToString(), "zn"), Ui.T(tips[i], "dim xs grow"), i == 2 ? lootRight : null), l.Count > 0 ? Ui.El("grid", l.Select(x => x.e).ToArray()) : Ui.T(empty?[i] ?? "没有", "dim sm").St(s => s.marginBottom = 8)); }).Where(x => x != null).ToArray();
+    /// <summary>相同的东西叠成一格，记住第一件的位置</summary>
+    public static List<(string id, int i, int n)> Stacks(IList<string> ids) => ids.Select((id, i) => (id, i)).GroupBy(x => x.id).Select(g => (g.Key, g.First().i, g.Count())).ToList();
+    public static VisualElement About(string id, string hint = null, int dur = -1) {
+      var d = Items.All[id]; var g = Items.GroupOf(id); var v = worn != null ? Items.Versus(id, worn) : null; var facs = g == "loot" && owner != null ? Office.WantedBy(owner, id) : new(); VisualElement Fact(string a, string b) => Ui.El("row", Ui.T(a, "dim"), Ui.T(b, "right hi"));
+      return Ui.El("", Ui.Row(Ui.Ico(Ui.ItemKey(id), 42).Dye(Items.RarityColor[d.rarity], .45f), Ui.El("grow", Ui.T(d.name, "serif").St(s => { s.fontSize = 18; s.color = Color.Lerp(Res.Srgb(Items.RarityColor[d.rarity]), Color.white, .3f); }), Ui.T($"{Items.RarityName[d.rarity]} · {Items.GroupName[g]} · {Items.Slot[d.kind]}", "dim")).St(s => s.marginLeft = 12)), Ui.Rule(),
+        g == "gear" ? Ui.T($"可以装备 · {Items.Slot[d.kind]}栏", "b").Ink(0x9bd2f4) : g == "use" ? Ui.T($"可以使用 · 按 {(d.kind == "med" ? "H" : "G")}", "b good") : Ui.T("不能装备，带出去卖钱或升级设施", "b").Ink(0xf0c56e), d.kind == "relic" ? Ui.El("", Ui.T($"<color=#8fdcaa>得</color> {d.gain}"), Ui.T($"<color=#ee8f78>失</color> {d.curse}")) : Ui.T(d.desc),
+        v is { } q ? q.old != null ? Ui.T($"{Vs(q.k).Item1} 身上是 {Items.All[q.old].name}（{Items.Brief(q.old).Replace("\n", " ")}）", q.k == "up" ? "gilt" : "dim") : Ui.T("这个栏位还空着", "good") : null, facs.Count > 0 ? Ui.T($"升级{string.Join("、", facs)}要用", "gilt") : null,
+        Fact("占用", $"{d.size} 格"), Fact("售价", Ui.Pound(owner != null ? Office.SellPrice(owner, id) : d.value)), dur >= 0 ? Fact("耐久", $"{dur} / {d.power}") : null, d.mad > 0 ? Fact("理智流失", $"{d.mad} / 分钟") : null, hint != null ? Ui.T(hint, "gilt").St(s => { s.marginTop = 6; }) : null);
+    }
+  }
+}

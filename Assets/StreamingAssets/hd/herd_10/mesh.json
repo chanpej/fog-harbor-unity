@@ -1,0 +1,1 @@
+{"skel": "", "bind": "", "bones": [], "parts": [{"name": "cabinet", "mat": 0, "lods": [{"n": 7548, "t": 14850, "at": 0, "skin": false, "col": false}, {"n": 1248, "t": 2037, "at": 421704, "skin": false, "col": false}]}], "mats": [{"name": "cabinet", "c": "cabinet_c.dds", "n": "cabinet_n.dds", "m": "cabinet_m.dds", "rough": 1, "metal": 1, "two": false}]}

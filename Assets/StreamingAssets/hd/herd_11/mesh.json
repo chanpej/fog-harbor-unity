@@ -1,0 +1,1 @@
+{"skel": "", "bind": "", "bones": [], "parts": [{"name": "picture", "mat": 0, "lods": [{"n": 717, "t": 2814, "at": 0, "skin": false, "col": false}, {"n": 262, "t": 720, "at": 45672, "skin": false, "col": false}]}], "mats": [{"name": "picture", "c": "picture_c.dds", "n": "picture_n.dds", "m": "picture_m.dds", "rough": 1, "metal": 1, "two": false}]}

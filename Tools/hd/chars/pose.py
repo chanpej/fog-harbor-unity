@@ -1,0 +1,14 @@
+"""摆姿势检查：读导出的 mesh.bin，用游戏动画摆出走、跑、挥砍、下蹲，渲染成一排。用法：run.sh pose.py -- warden [walk|run|act|hand]"""
+import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
+from ck import *
+a = sys.argv[sys.argv.index('--') + 1:]; who, kind = a[0], a[1] if len(a) > 1 else 'walk'; lod = int(a[2]) if len(a) > 2 else 0; reset(3); d = f'{WORK}/hd/char_{who}'; J = json.load(open(d + '/mesh.json', encoding='utf-8')); raw = open(d + '/mesh.bin', 'rb').read(); l = J['parts'][0]['lods'][lod]; n = l['n']; at = l['at']
+f = lambda t, k, sz: (np.frombuffer(raw, t, n * k, at).reshape(n, k), at + n * k * sz)
+P, at = f('<f4', 3, 4); _, at = f('<f4', 3, 4); _, at = f('<f4', 4, 4); U, at = f('<f4', 2, 4); B, at = f(np.uint8, 4, 1); W, at = f('<f4', 4, 4); I = np.frombuffer(raw, '<i4', l['t'], at).reshape(-1, 3)[:, [0, 2, 1]]; P = u2b(P).astype(float)
+w = np.zeros((n, len(BN)))
+for k in range(4): w[np.arange(n), [BN[J['bones'][b]] for b in B[:, k]]] += W[:, k]
+m = bpy.data.materials.new('t'); m.use_nodes = True; t = m.node_tree; z = np.load(f'{WORK}/tmp/{who}_maps.npz'); c = z['c'].astype(np.float32); im = bpy.data.images.new('c', c.shape[1], c.shape[0], float_buffer=True, is_data=True); im.pixels.foreach_set(np.concatenate([c * 1.6, np.ones((*c.shape[:2], 1), np.float32)], 2).ravel()); q = t.nodes.new('ShaderNodeTexImage'); q.image = im; t.links.new(q.outputs[0], t.nodes['Principled BSDF'].inputs['Base Color']); nn = z['n'].astype(np.float32); im2 = bpy.data.images.new('n', nn.shape[1], nn.shape[0], float_buffer=True, is_data=True); im2.pixels.foreach_set(np.concatenate([nn, np.ones((*nn.shape[:2], 1), np.float32)], 2).ravel()); q = t.nodes.new('ShaderNodeTexImage'); q.image = im2; nm = t.nodes.new('ShaderNodeNormalMap'); t.links.new(q.outputs[0], nm.inputs['Color']); t.links.new(nm.outputs[0], t.nodes['Principled BSDF'].inputs['Normal']); t.nodes['Principled BSDF'].inputs['Roughness'].default_value = .6
+S = anim.REST[who]; dur = {'walk': 1.0333, 'run': .7}; poses = [RIG.pose(S, 2.0, 1.0333 * k / 5) for k in range(5)] if kind == 'walk' else [RIG.pose(S, 5, .7 * k / 5) for k in range(5)] if kind == 'run' else [RIG.pose(S, 0, .5), RIG.pose(anim.REST['windup'] if who != 'rivet' else anim.REST['hammer'], 0, .5), RIG.pose(anim.REST['slash'], 0, .5), RIG.pose(S, 0, .5, .95), RIG.guard()]; obs = []; i = 0
+for rot in (0, 1):
+    for k, M in enumerate(poses):
+        X, _ = anim.skin_points(P, w, M); th = math.radians(-55 if rot == 0 else 150) if kind != 'act' else math.radians(-20 if rot == 0 else 155); R = np.array([[math.cos(th), -math.sin(th), 0], [math.sin(th), math.cos(th), 0], [0, 0, 1]]); o = make(f'p{i}', X @ R.T + A(k * 1.15, 0, -rot * 2.1), I); u = o.data.uv_layers.new(name='UVMap'); u.data.foreach_set('uv', U[I].astype(np.float32).ravel()); o.data.materials.append(m); obs.append(o); i += 1
+shot(f'pose_{who}_{kind}{lod or ""}.png', obs, (2.3, 0, -.05), 13, 0, .03, (1520, 1180), 6, 22)
