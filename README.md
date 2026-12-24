@@ -8,15 +8,10 @@
 | ![铆钉](Docs/shots/rivet.jpg) | ![缚咒师](Docs/shots/binder.jpg) |
 | ![声纹](Docs/shots/ears.jpg) | ![地图](Docs/shots/map.jpg) |
 
-## 玩
-仓库里只有工程，没有打好的包。用 Unity 2022.3.62f3 打开后，用菜单“雾港”打包，或者关掉编辑器运行：
+## 下载
+到 [Releases](https://github.com/chanpej/fog-harbor-unity/releases/latest) 下载 `FogHarbor-Windows-x64.zip`（约 1 GB），完整解压后双击 `FogHarbor.exe`，不用安装。需要 64 位 Windows 10 / 11。
 
-```
-bash Tools/unity.sh build    # Windows 版，生成 Build/FogHarbor.exe
-bash Tools/unity.sh web      # 浏览器版，生成 Build/web（需要在 Unity Hub 里装 WebGL Build Support）
-```
-
-双击 `Build/FogHarbor.exe` 就能玩。发给别人时，把 `Build` 里除 `test` 以外的东西整个打包。
+程序没有数字签名，Windows 可能提示“已保护你的电脑”，点“更多信息”→“仍要运行”。
 
 ### 和朋友一起玩（同一个局域网）
 1. 一个人打开安装版，进“联机”页点“创建房间”。Windows 第一次会弹出防火墙提示，要点“允许访问”。
@@ -26,6 +21,13 @@ bash Tools/unity.sh web      # 浏览器版，生成 Build/web（需要在 Unity
 房主电脑既是游戏服务器也是网页服务器，关掉游戏，链接就失效。浏览器版只能加入房间，不能开房。
 
 ## 开发
+自己打包：用 Unity 2022.3.62f3 打开后点菜单“雾港”，或者关掉编辑器运行：
+
+```
+bash Tools/unity.sh build    # Windows 版，生成 Build/FogHarbor.exe
+bash Tools/unity.sh web      # 浏览器版，生成 Build/web（需要在 Unity Hub 里装 WebGL Build Support）
+```
+
 - 编辑器：打开 `Assets/Main.unity` 点播放。
 - 自动测试：`bash Tools/unity.sh all`，依次离线检查、打包、截图、自动打一局、开两个窗口测联机，结果在 `Build/test/`。
 - 单项：`bash Tools/unity.sh test shots|views|cast|raid|perf|gpu|ui|model`，可加 `-hero rivet -diff 2 -secs 420 -giveup 25`；`W=1920 H=1080` 指定分辨率。
